@@ -1,0 +1,46 @@
+name: QA-Tester CI
+
+on:
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    name: Generate & Run UI Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # In a real scenario, the customer installs your published NPM package
+      # npm install -D @qa-tester/cli
+      - name: Install Dependencies
+        run: npm ci
+
+      # 1. This uses YOUR CLI to parse their AST locally and securely ask your backend for tests
+      - name: Generate Tests (Zero Data Egress)
+        run: npx qa-tester generate --dir ./src
+        env:
+          # They point the CLI to your production backend URL
+          QA_TESTER_API: https://api.your-startup.com 
+
+      # 2. The CLI just saved the tests into /e2e, now GitHub runs them!
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright Tests
+        run: npx playwright test
+
+      # 3. If a test fails, upload the video/screenshot so the developer can see it
+      - name: Upload Test Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
